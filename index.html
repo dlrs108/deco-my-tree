@@ -1,119 +1,89 @@
-<!DOCTYPE html>
-<html lang="en">
-
-<style type="text/css">
-  h1 {
-	  font-family: Arial, Helvetica, sans-serif;
-	  color: #F00;
-	  font-size: x-large;
-  }
-  p {
-	  font-family: Arial, Helvetica, sans-serif;
-	  color: #000;
-	  font-size: small;
-  }
-  body {
-	  background-color: #FFF;
-      text-align: center;
-      margin: 0;
-      padding: 0;
-  }
-  #bloctxt {
-	  border-left-width: 5px;
-	  border-left-style: solid;
-	  border-left-color: #F00;
-	  padding-left: 10px;
-	  position: absolute;
-	  left: 50%%;
-	  width: 600px;
-	  margin-left: -260px
-  }
-</style>
+<!doctype html>
+<html lang="zh-CN">
 <head>
-  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
-
-  <!-- Enables full-screen on iOS devices -->
-  <meta name="viewport" content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, target-densitydpi=device-dpi" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-  <meta name="HandheldFriendly" content="true" />
-
-  <title>Clickteam Fusion Developer 2.5 HTML5 Runtime</title>
-
-	<script>
-	   	// Detection of old browsers that do not support the canvas element
-		// Falls back to a default page
-	    if (!document.createElement("canvas").getContext)
-	    {
-			window.open("http://www.clickteam.com/html5-fallback", "_self");
-		}
-	</script>
-
-
-  	<!-- EXTRASOURCES -->
-    <!-- Loads the Javascript code...-->
-    <script src="src/Runtime.js"></script>
-    
-    <!-- allow re-focus on canvas element by clicking on it.  In some browsers, clicking outside of game makes it impossible to focus on game again (you can't continue playing).  This allows you to click on the game again and continue playing -->    
-
-
-
-<script>
-
-function gamefocus() {
-
-var iframe = window.parent.document.getElementById("iframe_canvas");
-
-iframe.contentWindow.focus();
-
-}
-
-
-
-</script>
-
-<!-- end of gamefocus function--> 
-
-
-  <script>
-
-	// Detection of when the html file is ran locally.
-	// You can remove this code for the final version
-	if (window.location.protocol == "file:")
-	{
-		document.write('<div id="bloctxt">');
-		document.write('<h1>The application cannot be run...</h1>');
-		document.write('<p>HTML browsers do not allow you to launch data files directly from the file system.<br>');
-		document.write('A drag & drop of the html file on a web-browser window will not work, on any machine.<br>');
-		document.write('Please use the Build & Run option (it opens a local web server) to run your application,<br>')
-		document.write('or upload your application folder to a remote web-server, and start it from there...</p>');
-		document.write('</div>');
-		throw new error("Cannot run application");
-	}
-  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>加载中...</title>
+  <style>
+    html, body { margin:0; padding:0; width:100%; height:100%; background:#fff; overflow:hidden; }
+    #video-box { position:absolute; top:0; left:0; width:100%; height:100%; background-color:#fff; z-index:1; }
+    video { width:100%; height:100%; object-fit:cover; background-color:#fff; }
+    /* 纯白遮盖层：用于点击前隐藏视频 */
+    #white-overlay {
+      position:absolute; top:0; left:0; width:100%; height:100%;
+      background-color:#fff; z-index:99;
+    }
+  </style>
 </head>
-
 <body>
 
-<div style="display: inline-block; -webkit-user-select: none; text-align: left;">
-    <canvas id="MMFCanvas" width="640" height="480" style="min-width:100%; max-width:100%" onclick="gamefocus()">
-    	Your browser does not support Canvas.
-    </canvas>
-</div>
+  <div id="video-box">
+    <!-- 关键修正 1：移除 x5-playsinline，添加 x5-video-player-type="h5-page" -->
+    <video id="myVideo" 
+           muted 
+           playsinline 
+           webkit-playsinline
+           x5-video-player-type="h5-page"
+           x5-video-player-fullscreen="false"
+           preload="metadata" 
+           loop>
+      <source src="https://vdse.bdstatic.com//192d9a98d782d9c74c96f09db9378d93.mp4" type="video/mp4">
+    </video>
+  </div>
 
-<script>
-    // RUNTIMESTART
-    // This is where the HTML5 runtime is actually started
-    window.addEventListener("load", windowLoaded, false);
-    function windowLoaded()
-    {
-        // Calls the runtime
-        // First parameter : name of the canvas element
-        // Second parameter : path to the cch file. Images and sounds must lay beside this file
-        new Runtime("MMFCanvas", "resources/malaria-interactive.cch");
+  <!-- 纯白假象层 -->
+  <div id="white-overlay"></div>
+
+  <script>
+    const video = document.getElementById('myVideo');
+    const overlay = document.getElementById('white-overlay');
+
+    // 关键修正 2：优先监听微信 JS 桥接就绪事件，这是安卓微信里最可靠的初始化入口
+    function initVideo() {
+      video.load(); 
+      // 尝试静音预播放，失败也没关系
+      video.play().catch(e => console.warn("静音预加载被拦截，等待用户点击"));
     }
-    // RUNTIMESTARTEND
-</script>
 
+    if (typeof WeixinJSBridge === 'object' && typeof WeixinJSBridge.invoke === 'function') {
+      initVideo();
+    } else {
+      document.addEventListener('WeixinJSBridgeReady', initVideo, { once: true });
+      // 非微信环境或桥接未就绪时的兜底
+      initVideo();
+    }
+
+    // 关键修正 3：点击事件处理必须完全同步，移除所有异步操作
+    function triggerRickroll(e) {
+      if (e) e.preventDefault(); // 防止默认行为干扰
+
+      // 1. 立刻隐藏白屏
+      overlay.style.display = 'none';
+      
+      // 2. 同步执行：取消静音 + 播放
+      video.muted = false;
+      video.volume = 1.0;
+      
+      // 直接调用 play()，不要放在任何回调里，确保在用户手势的同步上下文中
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(error => {
+          console.warn("X5 内核拦截了播放:", error.name);
+          // 如果失败，尝试重试一次（部分机型需要）
+          setTimeout(() => {
+            video.play().catch(e => console.warn("重试依然失败"));
+          }, 50);
+        });
+      }
+      
+      // 移除监听
+      document.removeEventListener('touchstart', triggerRickroll);
+      document.removeEventListener('click', triggerRickroll);
+    }
+
+    // 同时监听 touchstart 和 click，覆盖安卓和 iOS 的手势类型
+    document.addEventListener('touchstart', triggerRickroll);
+    document.addEventListener('click', triggerRickroll);
+  </script>
 </body>
 </html>
